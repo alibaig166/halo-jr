@@ -98,7 +98,10 @@
     "Open_Palm": "light",
     "Thumbs_Up": "nod",
     "Thumbs_Down": "shake",
-    "Fist": "sleep"
+    "Fist": "sleep",
+    "Point": "brighter",
+    "Beam": "next_color",
+    "Love": "party"
   },
   "serial_port": "",
   "small": {

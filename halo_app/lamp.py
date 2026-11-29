@@ -450,6 +450,49 @@ class Lamp:
             raise RuntimeError("Name 1-32 characters; password 8 or more characters (or empty for an open network).")
         self.link.send("N %s|%s" % (name, password))
 
+    # ---------- light extras (gestures: point = brighter, peace sign = next colour, "I love you" = party) ----------
+    COLORS = [("temp", 2700), ("temp", 6000), ("color", "#0040ff"), ("color", "#a020f0"),
+              ("color", "#ff0000"), ("color", "#00ff40"), ("color", "#ff7a00"), ("color", "#ff4fa0")]
+
+    def brighter(self):
+        """20% brighter each time; after full brightness it starts again at 20%."""
+        self.party(False)
+        b = self.brightness + 51 if self.light_on else 51
+        self.light(on=True, brightness=51 if b > 255 else b)
+
+    def next_color(self):
+        self.party(False)
+        w = self.s.setdefault("wiz", {})
+        now = ("temp", w.get("temp", 2700)) if w.get("mode", "temp") == "temp" else ("color", w.get("color", ""))
+        i = next((k for k, c in enumerate(self.COLORS) if c == now), -1)
+        mode, val = self.COLORS[(i + 1) % len(self.COLORS)]
+        w["mode"] = mode
+        w["temp" if mode == "temp" else "color"] = val
+        self.light(on=True)
+
+    def party(self, on=None):
+        """Colours slowly cycle through the rainbow until it's switched off (or another light gesture)."""
+        running = getattr(self, "_party_on", False)
+        on = (not running) if on is None else on
+        self._party_on = on
+        if not on or running:
+            return
+        def run():
+            import colorsys
+            h = 0.0
+            w = self.s.setdefault("wiz", {})
+            old = (w.get("mode", "temp"), w.get("temp", 2700), w.get("color", "#ffb060"))
+            self.light(on=True)
+            while self._party_on and self.light_on:
+                r, g, b = colorsys.hsv_to_rgb(h, 1, 1)
+                w["mode"], w["color"] = "color", "#%02x%02x%02x" % (int(r * 255), int(g * 255), int(b * 255))
+                self.light()
+                h = (h + 1 / 12) % 1
+                time.sleep(1.5)
+            w["mode"], w["temp"], w["color"] = old              # back to the colour from before the party
+            self._party_on = False
+        threading.Thread(target=run, daemon=True).start()
+
     def light(self, on=None, brightness=None):
         if on is not None:
             self.light_on = bool(on)

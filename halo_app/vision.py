@@ -38,6 +38,8 @@ def get_sign(hand):
     ring = _dist(hand[16], hand[0]) > _dist(hand[14], hand[0])
     pinky = _dist(hand[20], hand[0]) > _dist(hand[18], hand[0])
     fingers = [thumb, index, middle, ring, pinky]
+    if fingers == [True, True, False, False, True]:
+        return "Love"                      # thumb, index and pinky up: the "I love you" sign
     if index and middle and not ring and not pinky:
         return "Beam"
     if index and not middle and not ring and not pinky:
@@ -127,6 +129,12 @@ class Vision:
         self.info["last_action"] = action
         if action == "light":
             lamp.light(on=not lamp.light_on)
+        elif action == "brighter":
+            lamp.brighter()
+        elif action == "next_color":
+            lamp.next_color()
+        elif action == "party":
+            lamp.party()
         elif action == "sleep":
             lamp.run_move("wake" if lamp.status == "ready" and lamp.target["trim"] <= -30 else "sleep")
         elif action in lamp.moves():
