@@ -35,6 +35,9 @@ def load_settings():
     if os.path.exists(SETTINGS_FILE):
         with open(SETTINGS_FILE) as f:
             mine = json.load(f)
+        if mine.get("gestures_v") != s.get("gestures_v"):   # gesture meanings changed in an update
+            mine.pop("gestures", None)
+            mine["gestures_v"] = s.get("gestures_v")
         sp = mine.get("speeds")
         if isinstance(sp, dict) and sp.get("iris") == 60:   # old default iris speed -> new fast default
             sp["iris"] = s["speeds"]["iris"]
@@ -450,24 +453,27 @@ class Lamp:
             raise RuntimeError("Name 1-32 characters; password 8 or more characters (or empty for an open network).")
         self.link.send("N %s|%s" % (name, password))
 
-    # ---------- light extras (gestures: point = brighter, peace sign = next colour, "I love you" = party) ----------
-    COLORS = [("temp", 2700), ("temp", 6000), ("color", "#0040ff"), ("color", "#a020f0"),
-              ("color", "#ff0000"), ("color", "#00ff40"), ("color", "#ff7a00"), ("color", "#ff4fa0")]
-
+    # ---------- light extras (gestures: palm on, fist off, point up/down brighter/dimmer,
+    #            peace sign = next of your 7 colours, "I love you" = party) ----------
     def brighter(self):
-        """20% brighter each time; after full brightness it starts again at 20%."""
+        """20% brighter each time, up to full."""
         self.party(False)
-        b = self.brightness + 51 if self.light_on else 51
-        self.light(on=True, brightness=51 if b > 255 else b)
+        b = min(255, self.brightness + 51) if self.light_on else max(51, self.brightness)
+        self.light(on=True, brightness=b)
+
+    def dimmer(self):
+        """20% dimmer each time, down to 10%."""
+        self.party(False)
+        self.light(on=True, brightness=max(26, self.brightness - 51))
 
     def next_color(self):
+        """Next of the 7 colours picked in the app (Control tab -> WiZ bulb -> My colours)."""
         self.party(False)
         w = self.s.setdefault("wiz", {})
-        now = ("temp", w.get("temp", 2700)) if w.get("mode", "temp") == "temp" else ("color", w.get("color", ""))
-        i = next((k for k, c in enumerate(self.COLORS) if c == now), -1)
-        mode, val = self.COLORS[(i + 1) % len(self.COLORS)]
-        w["mode"] = mode
-        w["temp" if mode == "temp" else "color"] = val
+        pal = w.get("palette") or ["#ffb060"]
+        cur = w.get("color", "").lower() if w.get("mode") == "color" else ""
+        i = next((k for k, c in enumerate(pal) if c.lower() == cur), -1)
+        w["mode"], w["color"] = "color", pal[(i + 1) % len(pal)]
         self.light(on=True)
 
     def party(self, on=None):

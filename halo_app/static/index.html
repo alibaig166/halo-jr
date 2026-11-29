@@ -151,6 +151,10 @@ table.lv input { width: 64px; }
             <label><input type="radio" name="wiz-mode" value="color"> Colour</label>
             <input type="color" id="wiz-color">
           </div>
+          <div class="row" style="align-items:center;flex-wrap:wrap">
+            <span class="note" style="margin-right:4px">My 7 colours (✌️ peace sign goes to the next one):</span>
+            <span id="wiz-palette" style="display:flex;gap:6px"></span>
+          </div>
           <p class="err" id="wiz-msg"></p>
           <details class="note"><summary>Bulb on the ESP32's Wi-Fi (works at uni, no router)</summary>
             <p style="margin:6px 0">The ESP32 makes its own Wi-Fi. If you give it <b>the same name and password as your home Wi-Fi</b>, a bulb you set up at home joins it by itself anywhere. The laptop stays on any Wi-Fi (for internet), the ESP32 is on the USB cable, and the app reaches the bulb through the ESP32.</p>
@@ -272,7 +276,7 @@ table.lv input { width: 64px; }
             <span>Last gesture action</span><b id="v-act">—</b>
             <span>Camera</span><b id="v-fps">off</b>
           </div>
-          <p class="note">Follow moves the two camera servos (left/right and up/down) to keep your face in the middle, same as face_follow_test.py. Hold a hand sign still for about half a second: open palm = light on/off, fist = sleep / wake, ☝️ point = brighter, ✌️ peace = next colour, 🤟 "I love you" = party colours on/off, thumbs up = nod, thumbs down = shake.</p>
+          <p class="note">Follow moves the two camera servos (left/right and up/down) to keep your face in the middle, same as face_follow_test.py. Hold a hand sign still for about half a second: ✋ palm = light on, ✊ fist = light off, ☝️ point up = brighter, 👇 point down = dimmer, ✌️ peace = next of your 7 colours (pick them in Control → WiZ bulb), 🤟 "I love you" = party colours on/off, 👍 = nod, 👎 = shake.</p>
         </section>
       </div>
 
@@ -602,6 +606,12 @@ function wizLoad(S) {
   $('wiz-ip').value = w.ip || ''; $('wiz-temp').value = w.temp || 2700; $('o-wiz-temp').textContent = (w.temp || 2700) + 'K';
   $('wiz-color').value = w.color || '#ffb060';
   $('wiz-route').value = w.route || 'auto';
+  const pal = w.palette || ['#ffb060', '#ffffff', '#0040ff', '#a020f0', '#ff0000', '#00ff40', '#ff7a00'];
+  $('wiz-palette').innerHTML = pal.map((c, i) => `<input type="color" class="wiz-pal" data-i="${i}" value="${c}" title="Colour ${i + 1}" style="width:34px;height:30px;padding:0;border:0;background:none">`).join('');
+  document.querySelectorAll('.wiz-pal').forEach(el => el.onchange = () => {
+    const p = [...document.querySelectorAll('.wiz-pal')].map(x => x.value);
+    wizSet({ palette: p, mode: 'color', color: el.value }).then(ok => ok && wizMsg('Colour ' + (+el.dataset.i + 1) + ' saved'));
+  });
   document.querySelectorAll('input[name=wiz-mode]').forEach(r => r.checked = r.value === (w.mode || 'temp'));
 }
 fetch('/api/settings').then(r => r.json()).then(wizLoad).catch(() => {});

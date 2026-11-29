@@ -60,9 +60,9 @@ Camera tab → pick the camera number (Mac: 0 built-in, 1 USB webcam) → Start 
 The first time, macOS asks to allow camera access for Terminal (System Settings → Privacy & Security → Camera).
 
 - **Follow my face**: the two camera servos (ch5 left/right, ch6 up/down) keep your face in the middle.
-- **Hand gestures** (hold still ~0.5 s): open palm = light on/off, fist = sleep / wake,
-  point = brighter, peace sign = next colour, "I love you" sign = party colours on/off, thumbs up = nod,
-  thumbs down = shake.
+- **Hand gestures** (hold still ~0.5 s): palm = light on, fist = light off, point up = brighter,
+  point down = dimmer, peace sign = next of your 7 colours (picked in the Control tab), "I love you" sign =
+  party colours on/off, thumbs up = nod, thumbs down = shake.
 
 Face and gesture code come from the PAI-PROJECT `Testers/face_follow_test.py` and `Hand.ipynb`.
 

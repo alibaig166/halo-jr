@@ -43,7 +43,7 @@ def get_sign(hand):
     if index and middle and not ring and not pinky:
         return "Beam"
     if index and not middle and not ring and not pinky:
-        return "Point"
+        return "Point_Up" if hand[8].y < hand[5].y else "Point_Down"   # fingertip above / below the knuckle
     if fingers == [True] * 5:
         return "Open_Palm"
     if fingers == [False] * 5:
@@ -129,6 +129,14 @@ class Vision:
         self.info["last_action"] = action
         if action == "light":
             lamp.light(on=not lamp.light_on)
+        elif action == "light_on":
+            lamp.party(False)
+            lamp.light(on=True)
+        elif action == "light_off":
+            lamp.party(False)
+            lamp.light(on=False)
+        elif action == "dimmer":
+            lamp.dimmer()
         elif action == "brighter":
             lamp.brighter()
         elif action == "next_color":

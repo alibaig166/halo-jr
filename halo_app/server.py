@@ -274,6 +274,8 @@ def wiz():
             if found or route == "esp":
                 return ok(bulbs=found, via="esp")
         return ok(bulbs=WizBulb.find(), via="laptop")
+    if isinstance(body.get("palette"), list) and len(body["palette"]) == 7:
+        w["palette"] = [str(c) for c in body["palette"]]
     for k in ("ip", "mode", "temp", "color"):
         if k in body:
             w[k] = body[k]

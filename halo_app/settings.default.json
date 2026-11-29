@@ -95,13 +95,14 @@
     "tilt_invert": true
   },
   "gestures": {
-    "Open_Palm": "light",
-    "Thumbs_Up": "nod",
-    "Thumbs_Down": "shake",
-    "Fist": "sleep",
-    "Point": "brighter",
+    "Open_Palm": "light_on",
+    "Fist": "light_off",
+    "Point_Up": "brighter",
+    "Point_Down": "dimmer",
     "Beam": "next_color",
-    "Love": "party"
+    "Love": "party",
+    "Thumbs_Up": "nod",
+    "Thumbs_Down": "shake"
   },
   "serial_port": "",
   "small": {
@@ -135,7 +136,16 @@
     "mode": "temp",
     "temp": 2700,
     "color": "#ffb060",
-    "route": "auto"
+    "route": "auto",
+    "palette": [
+      "#ffb060",
+      "#ffffff",
+      "#0040ff",
+      "#a020f0",
+      "#ff0000",
+      "#00ff40",
+      "#ff7a00"
+    ]
   },
   "llm": {
     "url": "http://localhost:11434",
@@ -151,5 +161,6 @@
   "wifi_host": "192.168.4.1",
   "spotify": {
     "client_id": ""
-  }
+  },
+  "gestures_v": 2
 }
