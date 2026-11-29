@@ -83,9 +83,47 @@ void report(Print& out) {
   out.println();
 }
 
+String i2cSeen = "";                // what answered on the I2C wires (for the hello line)
+int sdaUsed = SDA_PIN, sclUsed = SCL_PIN;
+
+// Look for the PCA9685. Tries the pins both ways round (in case SDA/SCL are swapped) and any address.
+bool findPCA() {
+  int pins[2][2] = {{SDA_PIN, SCL_PIN}, {SCL_PIN, SDA_PIN}};
+  for (int k = 0; k < 2; k++) {
+    if (k == 1) Wire.end();
+    Wire.begin(pins[k][0], pins[k][1]);
+    i2cSeen = "";
+    int pcaAddr = -1;
+    for (int a = 1; a < 127; a++) {
+      Wire.beginTransmission(a);
+      if (Wire.endTransmission() == 0) {
+        char buf[8];
+        snprintf(buf, sizeof(buf), " 0x%02X", a);
+        i2cSeen += buf;
+        if (pcaAddr < 0 && a >= 0x40 && a <= 0x7F && a != 0x70) pcaAddr = a;   // 0x70 = PCA "all call"
+      }
+    }
+    if (pcaAddr >= 0) {
+      sdaUsed = pins[k][0];
+      sclUsed = pins[k][1];
+      pwm = Adafruit_PWMServoDriver(pcaAddr, Wire);
+      return true;
+    }
+  }
+  Wire.end();
+  Wire.begin(SDA_PIN, SCL_PIN);
+  return false;
+}
+
 void hello(Print& out) {
   out.print("HALO OK v4 (PCA9685 ");
-  out.print(pcaFound ? "found" : "NOT FOUND - check SDA GPIO32, SCL GPIO33, VCC 3V3, GND");
+  if (pcaFound) {
+    out.print("found");
+    if (sdaUsed != SDA_PIN) out.print(", SDA/SCL wires are swapped but it works");
+  } else {
+    out.print("NOT FOUND - check SDA GPIO32, SCL GPIO33, VCC 3V3, GND; I2C sees:");
+    out.print(i2cSeen.length() ? i2cSeen : String(" nothing"));
+  }
   out.print(") wifi ");
   out.print(apSsid);
   out.print(" ");
@@ -206,9 +244,7 @@ void handle(String s, Print& out) {
 void setup() {
   Serial.begin(115200);
   delay(300);
-  Wire.begin(SDA_PIN, SCL_PIN);
-  Wire.beginTransmission(0x40);
-  pcaFound = Wire.endTransmission() == 0;
+  pcaFound = findPCA();
   pwm.begin();
   pwm.setOscillatorFrequency(27000000);
   pwm.setPWMFreq(50);
