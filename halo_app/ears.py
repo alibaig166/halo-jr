@@ -9,6 +9,13 @@ import threading
 import numpy as np
 
 import sys
+import types
+
+# faster-whisper imports PyAV ("av") only to decode audio FILES. We hand it raw audio, so we never need it.
+# On a Mac, PyAV and OpenCV both ship Apple's camera classes, and loading both crashes the app
+# ("segmentation fault") as soon as the camera starts. So we give faster-whisper an empty stand-in.
+if "av" not in sys.modules:
+    sys.modules["av"] = types.ModuleType("av")
 
 try:
     from faster_whisper import WhisperModel

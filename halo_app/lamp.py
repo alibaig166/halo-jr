@@ -51,11 +51,15 @@ def load_settings():
     return s
 
 
+_save_lock = threading.Lock()
+
+
 def save_settings(s):
-    tmp = SETTINGS_FILE + ".tmp"
-    with open(tmp, "w") as f:
-        json.dump(s, f, indent=2)
-    os.replace(tmp, SETTINGS_FILE)
+    with _save_lock:                                   # two clicks at once used to clash over the temp file
+        tmp = "%s.%d.tmp" % (SETTINGS_FILE, threading.get_ident())
+        with open(tmp, "w") as f:
+            json.dump(s, f, indent=2)
+        os.replace(tmp, SETTINGS_FILE)
 
 
 class TcpLink:
@@ -131,7 +135,13 @@ class SerialLink:
         s.port, s.baudrate, s.timeout = port, 115200, 0.05
         s.dtr = False                 # keep GPIO0 high so the ESP32 never boots into "download mode"
         s.rts = False
-        s.open()
+        try:
+            s.open()
+        except (OSError, serial.SerialException) as e:
+            # some USB chips (CP2102 on a Mac) refuse the DTR/RTS setting at open: open plainly instead
+            if "Invalid argument" not in str(e) and getattr(e, "errno", None) != 22:
+                raise
+            s = serial.Serial(port, 115200, timeout=0.05)
         try:
             s.rts = True              # tap EN (reset) once so the firmware starts fresh...
             time.sleep(0.12)
