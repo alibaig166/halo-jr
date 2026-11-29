@@ -475,6 +475,7 @@ class Lamp:
         i = next((k for k, c in enumerate(pal) if c.lower() == cur), -1)
         w["mode"], w["color"] = "color", pal[(i + 1) % len(pal)]
         self.light(on=True)
+        save_settings(self.s)                 # remember the colour for next time
 
     def party(self, on=None):
         """Colours slowly cycle through the rainbow until it's switched off (or another light gesture)."""
@@ -497,6 +498,8 @@ class Lamp:
                 time.sleep(1.5)
             w["mode"], w["temp"], w["color"] = old              # back to the colour from before the party
             self._party_on = False
+            if self.light_on:
+                self.light()
         threading.Thread(target=run, daemon=True).start()
 
     def light(self, on=None, brightness=None):

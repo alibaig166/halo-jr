@@ -13,7 +13,8 @@ PORT = 38899
 class WizBulb:
     def __init__(self):
         self.ip = ""
-        self.relay = None          # set by the lamp: send through the ESP32 instead of this computer's Wi-Fi
+        self.relay = None
+        self.last_colour = None    # the colour we last sent; turning back on keeps it          # set by the lamp: send through the ESP32 instead of this computer's Wi-Fi
         self.error = ""
         self._lock = threading.Lock()
 
@@ -59,11 +60,14 @@ class WizBulb:
             self._bg({"method": "setPilot", "params": {"state": False}})
             return
         p = {"state": True, "dimming": max(10, min(100, round(brightness_255 / 255 * 100)))}
-        if mode == "color":
-            c = color.lstrip("#")
-            p.update(r=int(c[0:2], 16), g=int(c[2:4], 16), b=int(c[4:6], 16))
-        else:
-            p["temp"] = int(max(2200, min(6500, temp)))
+        colour = (mode, color.lower() if mode == "color" else int(temp))
+        if colour != self.last_colour:          # only send a colour when it changed, so "on" after "off"
+            if mode == "color":                  # comes back in the same colour (the bulb remembers it)
+                c = color.lstrip("#")
+                p.update(r=int(c[0:2], 16), g=int(c[2:4], 16), b=int(c[4:6], 16))
+            else:
+                p["temp"] = int(max(2200, min(6500, temp)))
+            self.last_colour = colour
         self._bg({"method": "setPilot", "params": p})
 
     def test(self):
