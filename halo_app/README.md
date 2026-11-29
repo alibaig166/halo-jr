@@ -43,7 +43,7 @@ name and password, so a bulb set up at home joins it anywhere. Then Find bulb ->
 | PCA9685 | Connect to |
 |---|---|
 | VCC / GND | ESP32 3V3 / GND |
-| SDA / SCL | ESP32 GPIO 25 / GPIO 26 |
+| SDA / SCL | ESP32 GPIO 32 / GPIO 33 |
 | V+ | 6.5 V buck + (thick wire), buck − to GND |
 | ch0 | base turn |
 | ch2 | upper arm |
@@ -53,7 +53,7 @@ name and password, so a bulb set up at home joins it anywhere. Then Find bulb ->
 | ch10 | camera left/right (MG90S) |
 | ch12 | camera up/down (MG90S) |
 
-Optional light: logic-level MOSFET gate on ESP32 **GPIO 27** (brightness from the page).
+Optional light: logic-level MOSFET gate on ESP32 **GPIO 25** (brightness from the page).
 
 ## Camera
 Camera tab → pick the camera number (Mac: 0 built-in, 1 USB webcam) → Start camera.

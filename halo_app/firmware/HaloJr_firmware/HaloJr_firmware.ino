@@ -29,9 +29,9 @@
 #include <Adafruit_PWMServoDriver.h>
 
 // ---- ESP32 -> PCA9685 wiring ----
-// GPIO 34/35 are input-only on the ESP32 (they can't drive I2C).
-const int SDA_PIN = 25;            // -> PCA9685 SDA
-const int SCL_PIN = 26;            // -> PCA9685 SCL
+// GPIO 34/35 are input-only on the ESP32 (they can't drive I2C), so I2C uses 32/33.
+const int SDA_PIN = 32;            // -> PCA9685 SDA
+const int SCL_PIN = 33;            // -> PCA9685 SCL
 
 // ---- Wi-Fi ----
 // If the ESP32 keeps restarting ("rst:" over and over in the Serial Monitor), its power dips when
@@ -56,7 +56,7 @@ bool pcaFound = false;
 Adafruit_PWMServoDriver pwm = Adafruit_PWMServoDriver(0x40);
 
 const int NCH = 16;
-const int LIGHT_PIN = 27;          // optional: gate of a logic-level MOSFET driving the lamp LED
+const int LIGHT_PIN = 25;          // optional: gate of a logic-level MOSFET driving the lamp LED
 
 int pulseMin = 500, pulseMax = 2400;
 float cur[NCH], fromA[NCH], toA[NCH];
@@ -121,7 +121,7 @@ void hello(Print& out) {
     out.print("found");
     if (sdaUsed != SDA_PIN) out.print(", SDA/SCL wires are swapped but it works");
   } else {
-    out.print("NOT FOUND - check SDA GPIO25, SCL GPIO26, VCC 3V3, GND; I2C sees:");
+    out.print("NOT FOUND - check SDA GPIO32, SCL GPIO33, VCC 3V3, GND; I2C sees:");
     out.print(i2cSeen.length() ? i2cSeen : String(" nothing"));
   }
   out.print(") wifi ");
