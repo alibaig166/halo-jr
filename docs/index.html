@@ -181,7 +181,9 @@ $('connect').onclick = async () => {
     SMALL.forEach(n => setSmall(n, small[n], 0));
   } catch (e) {
     port = writer = null; setConn(false, 'Not connected');
-    if (e.name !== 'NotFoundError') showErr(/open/i.test(e.message) ? 'Port is busy: close the Arduino IDE / Serial Monitor (or the Python app) and try again.' : e.message);
+    if (e.name !== 'NotFoundError') showErr(/open/i.test(e.message)
+      ? 'Could not open the port (' + e.message + '). Usually: another program has it (Arduino IDE, Python app, another Chrome tab), the wrong device was picked (pick CH340 / CP210x, not Bluetooth), or the USB driver needs reinstalling.'
+      : e.message);
   }
 };
 if (!('serial' in navigator)) { $('nosupport').style.display = 'block'; $('connect').disabled = true; }
@@ -214,7 +216,7 @@ function setSmall(name, v, ms) {
   const vals = Array(16).fill(-1); vals[S.small.channels[name]] = v;
   send(`T ${Math.round(ms)} ` + vals.map(x => x >= 0 ? x.toFixed(1) : '-1').join(' '));
 }
-function showErr(m) { $('err').textContent = m; clearTimeout(showErr.t); showErr.t = setTimeout(() => $('err').textContent = '', 4000); }
+function showErr(m) { $('err').textContent = m; clearTimeout(showErr.t); showErr.t = setTimeout(() => $('err').textContent = '', 15000); }
 
 let moveId = 0;
 const sleepMs = ms => new Promise(r => setTimeout(r, ms));
