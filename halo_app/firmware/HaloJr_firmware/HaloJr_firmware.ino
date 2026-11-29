@@ -34,6 +34,9 @@ const int SDA_PIN = 32;            // -> PCA9685 SDA
 const int SCL_PIN = 33;            // -> PCA9685 SCL
 
 // ---- Wi-Fi ----
+// If the ESP32 keeps restarting ("rst:" over and over in the Serial Monitor), its power dips when
+// Wi-Fi starts. Use a better USB cable/port or 5 V on VIN, or set USE_WIFI to false (USB only).
+const bool USE_WIFI = true;
 // The ESP32's own network. Default HaloJr / halojr123; change it from the app (Settings) without
 // re-uploading. Tip: give it your HOME Wi-Fi's name and password and a WiZ bulb set up at home
 // will join it by itself anywhere (it thinks it's home).
@@ -217,8 +220,16 @@ void setup() {
   prefs.begin("halo", false);
   apSsid = prefs.getString("ssid", apSsid);
   apPass = prefs.getString("pass", apPass);
+  if (!USE_WIFI) {
+    WiFi.mode(WIFI_OFF);
+    hello(Serial);
+    return;
+  }
+  delay(200);                         // let the power settle before the radio starts
   WiFi.mode(strlen(HOME_SSID) ? WIFI_AP_STA : WIFI_AP);
+  WiFi.setTxPower(WIFI_POWER_8_5dBm); // lower radio power = smaller current spike (plenty for one room)
   WiFi.softAP(apSsid.c_str(), apPass.length() ? apPass.c_str() : NULL);
+  WiFi.setTxPower(WIFI_POWER_8_5dBm);
   if (strlen(HOME_SSID)) {
     WiFi.begin(HOME_SSID, HOME_PASS);
     unsigned long t = millis();
@@ -239,7 +250,7 @@ void loop() {
   }
 
   // Wi-Fi: one laptop at a time; a new connection replaces the old one
-  if (server.hasClient()) {
+  if (USE_WIFI && server.hasClient()) {
 #if defined(ESP_ARDUINO_VERSION_MAJOR) && ESP_ARDUINO_VERSION_MAJOR >= 3
     WiFiClient c = server.accept();
 #else
