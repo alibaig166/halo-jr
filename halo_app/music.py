@@ -329,12 +329,20 @@ class Music:
                     st = self._api("GET", "/me/player")
                     if st and st.get("is_playing") and st.get("device", {}).get("volume_percent") is not None:
                         self.ducked = st["device"]["volume_percent"]
-                        self._api("PUT", "/me/player/volume", query={"volume_percent": max(5, self.ducked // 4)})
+                        self._fade(self.ducked, max(4, self.ducked // 8))          # fade almost away
                 elif not on and self.ducked is not None:
                     v, self.ducked = self.ducked, None
-                    self._api("PUT", "/me/player/volume", query={"volume_percent": v})
+                    st = self._api("GET", "/me/player") or {}
+                    self._fade(st.get("device", {}).get("volume_percent", max(4, v // 8)), v)   # fade back in
             except (urllib.error.URLError, OSError, RuntimeError):
                 self.ducked = None if not on else self.ducked
+
+    def _fade(self, start, end, steps=5, total=0.8):
+        """Move the Spotify volume smoothly instead of jumping."""
+        for i in range(1, steps + 1):
+            v = round(start + (end - start) * i / steps)
+            self._api("PUT", "/me/player/volume", query={"volume_percent": int(max(0, min(100, v)))})
+            time.sleep(total / steps)
 
     def status(self):
         return {"client_id": bool(self.client_id), "logged_in": self.logged_in,

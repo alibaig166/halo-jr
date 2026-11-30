@@ -24,6 +24,7 @@ GESTURE_MODEL = os.path.join(HERE, "models", "gesture_recognizer.task")
 
 HOLD_TIME = 0.6        # hold a hand sign this long to trigger it
 SIGN_COOLDOWN = 2.0
+QUICK = {"iris_open": (0.3, 0.6), "iris_close": (0.3, 0.6)}   # iris: shorter hold and cooldown, so open/close follows your fingers
 
 
 def _dist(a, b):
@@ -41,7 +42,15 @@ def get_sign(hand):
     if fingers == [True, True, False, False, True]:
         return "Love"                      # thumb, index and pinky up: the "I love you" sign
     if index and middle and not ring and not pinky:
-        return "Beam"
+        # two fingers up: spread apart = iris open, pressed together = iris closed
+        gap = _dist(hand[8], hand[12]) / max(1e-6, _dist(hand[5], hand[17]))   # tip gap / palm width
+        if gap > 0.55:
+            return "V_Open"
+        if gap < 0.3:
+            return "V_Closed"
+        return "None"
+    if index and middle and ring and not pinky:
+        return "Three"
     if index and not middle and not ring and not pinky:
         return "Point_Up" if hand[8].y < hand[5].y else "Point_Down"   # fingertip above / below the knuckle
     if fingers == [True] * 5:
@@ -137,6 +146,10 @@ class Vision:
             lamp.light(on=False)
         elif action == "dimmer":
             lamp.dimmer()
+        elif action == "iris_open":
+            lamp.iris(True)
+        elif action == "iris_close":
+            lamp.iris(False)
         elif action == "brighter":
             lamp.brighter()
         elif action == "next_color":
@@ -219,9 +232,10 @@ class Vision:
                         held, held_since, fired = sign, now, False
                     action = self.lamp.s["gestures"].get(sign)
                     if action and not fired:
-                        prog = min(1.0, (now - held_since) / HOLD_TIME)
+                        hold, cool = QUICK.get(action, (HOLD_TIME, SIGN_COOLDOWN))
+                        prog = min(1.0, (now - held_since) / hold)
                         cv2.rectangle(frame, (10, h - 40), (10 + int(200 * prog), h - 28), (46, 138, 242), -1)
-                        if prog >= 1 and now - last_fire >= SIGN_COOLDOWN:
+                        if prog >= 1 and now - last_fire >= cool:
                             fired, last_fire = True, now
                             self._act(action)
                 elif not self.gestures:

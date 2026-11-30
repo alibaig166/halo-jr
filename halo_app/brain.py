@@ -17,6 +17,7 @@ SYSTEM = (
     "You have a body: use the tools to move when it fits (nod when you agree, shake for no, "
     "look around when curious, change your light when asked). Levels go from 1 (low, folded) to 7 (tall). "
     "You can also play music on Spotify with the music tools. "
+    "Your iris (the shutter in front of your light) is also called the sunroof. "
     "Never invent tools. If you cannot do something, say so briefly."
 )
 
@@ -148,6 +149,10 @@ class Brain:
             g = m.group(1)
             n = int(g) if g.isdigit() else WORDS[g]
             return "Level %d." % n, [self.run_tool("set_level", {"level": n})]
+        m = re.search(r"\b(open|close|shut)\b.*\b(sun ?roof|iris|eye)\b", t)
+        if m:
+            opening = m.group(1) == "open"
+            return ("Opening the sunroof." if opening else "Closing the sunroof."), [self.run_tool("iris", {"open": opening})]
         if re.search(r"\b(lights?|lamp)\s+(off)\b|\bturn (the )?lights? off\b|\bturn off (the )?lights?\b", t):
             return "Lights off.", [self.run_tool("light", {"on": False})]
         if re.search(r"\b(lights?|lamp)\s+on\b|\bturn (the )?lights? on\b|\bturn on (the )?lights?\b", t):
