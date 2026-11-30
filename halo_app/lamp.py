@@ -105,6 +105,8 @@ class SerialLink:
         self.want = ""                # the port the user picked: we keep coming back to it
         self.on_restart = None        # called after the ESP32 restarts or we reconnect (re-sends positions)
         self.last_ask = 0.0
+        self.waiting_since = None     # first command the ESP32 hasn't answered yet
+        self.heard = False            # has this connection ever answered?
         threading.Thread(target=self._reader, daemon=True).start()
         threading.Thread(target=self._watchdog, daemon=True).start()
 
@@ -133,6 +135,10 @@ class SerialLink:
         while self.running:
             time.sleep(1.5)
             port = self.want
+            w = self.waiting_since
+            if self.ser is not None and self.heard and w and time.time() - w > 4:
+                self._drop(self.ser, "the ESP32 stopped answering (froze, probably a power dip). Restarting it")
+                continue
             if not port or self.ser is not None:
                 continue
             if not port.startswith("wifi://") and serial is not None:
@@ -163,6 +169,7 @@ class SerialLink:
     def connect(self, port):
         self.disconnect()
         self.last_ask = time.time() + 5           # the boot message after our own reset is not a "restart"
+        self.waiting_since, self.heard = None, False
         if serial is None:
             raise RuntimeError("pyserial is not installed (pip install pyserial)")
         if not port:
@@ -182,6 +189,7 @@ class SerialLink:
             return
         s = serial.Serial()
         s.port, s.baudrate, s.timeout = port, 115200, 0.05
+        s.write_timeout = 0.5         # if the ESP32 freezes, don't freeze the whole app with it
         s.dtr = False                 # keep GPIO0 high so the ESP32 never boots into "download mode"
         s.rts = False
         try:
@@ -190,7 +198,7 @@ class SerialLink:
             # some USB chips (CP2102 on a Mac) refuse the DTR/RTS setting at open: open plainly instead
             if "Invalid argument" not in str(e) and getattr(e, "errno", None) != 22:
                 raise
-            s = serial.Serial(port, 115200, timeout=0.05)
+            s = serial.Serial(port, 115200, timeout=0.05, write_timeout=0.5)
         try:
             s.rts = True              # tap EN (reset) once so the firmware starts fresh...
             time.sleep(0.12)
@@ -237,6 +245,8 @@ class SerialLink:
             s = self.ser
             if s is None:
                 return
+            if self.waiting_since is None:
+                self.waiting_since = time.time()
             try:
                 s.write((line + "\n").encode())
                 return
@@ -263,6 +273,8 @@ class SerialLink:
                 continue
             if not data:
                 continue
+            self.waiting_since = None
+            self.heard = True
             buf += data
             while b"\n" in buf:
                 raw, buf = buf.split(b"\n", 1)
