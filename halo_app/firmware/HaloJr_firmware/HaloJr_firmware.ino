@@ -88,10 +88,23 @@ int sdaUsed = SDA_PIN, sclUsed = SCL_PIN;
 
 // Look for the PCA9685. Tries the pins both ways round (in case SDA/SCL are swapped) and any address.
 bool findPCA() {
+  // Both wires must sit HIGH when idle (the PCA9685 board has pull-ups). If they read LOW, the
+  // driver has no power or a wire is off: skip the scan instead of hanging on a dead bus.
+  pinMode(SDA_PIN, INPUT_PULLUP);
+  pinMode(SCL_PIN, INPUT_PULLUP);
+  delay(5);
+  if (digitalRead(SDA_PIN) == LOW || digitalRead(SCL_PIN) == LOW) {
+    i2cSeen = (digitalRead(SDA_PIN) == LOW) ? " SDA wire stuck LOW" : " SCL wire stuck LOW";
+    Wire.begin(SDA_PIN, SCL_PIN);
+    Wire.setTimeOut(20);
+    return false;
+  }
   int pins[2][2] = {{SDA_PIN, SCL_PIN}, {SCL_PIN, SDA_PIN}};
   for (int k = 0; k < 2; k++) {
     if (k == 1) Wire.end();
     Wire.begin(pins[k][0], pins[k][1]);
+    Wire.setClock(100000);
+    Wire.setTimeOut(20);              // never wait long for a missing device
     i2cSeen = "";
     int pcaAddr = -1;
     for (int a = 1; a < 127; a++) {
@@ -243,8 +256,16 @@ void handle(String s, Print& out) {
 
 void setup() {
   Serial.begin(115200);
+#if ARDUINO_USB_MODE && ARDUINO_USB_CDC_ON_BOOT
+  Serial.setTxTimeoutMs(0);           // ESP32-S3 USB port: never block when no one is listening
+#endif
+  unsigned long w = millis();
+  while (!Serial && millis() - w < 2500) delay(10);   // S3 USB port: give the Mac time to reconnect
   delay(300);
+  Serial.println("HALO booting...");
+  Serial.println("  looking for the PCA9685...");
   pcaFound = findPCA();
+  Serial.println(pcaFound ? "  PCA9685 found" : "  PCA9685 NOT found");
   pwm.begin();
   pwm.setOscillatorFrequency(27000000);
   pwm.setPWMFreq(50);
@@ -262,6 +283,7 @@ void setup() {
     return;
   }
   delay(200);                         // let the power settle before the radio starts
+  Serial.println("  starting Wi-Fi...");
   WiFi.mode(strlen(HOME_SSID) ? WIFI_AP_STA : WIFI_AP);
   WiFi.setTxPower(WIFI_POWER_8_5dBm); // lower radio power = smaller current spike (plenty for one room)
   WiFi.softAP(apSsid.c_str(), apPass.length() ? apPass.c_str() : NULL);
