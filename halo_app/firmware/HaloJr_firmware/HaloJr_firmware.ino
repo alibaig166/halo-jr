@@ -66,6 +66,14 @@ bool moving[NCH];
 unsigned long lastTick = 0;
 String line;
 
+// ESP32-S3 has two USB sockets: "USB" (built-in) and "COM"/"UART" (USB chip). With "USB CDC On Boot"
+// Enabled, Serial is the USB socket; Serial0 is the COM socket. We listen and answer on BOTH,
+// so the app works whichever socket the cable is in.
+#if ARDUINO_USB_CDC_ON_BOOT
+#define UART_TOO 1
+String line0;
+#endif
+
 float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
 void writeAngle(int ch, float a) {
@@ -254,18 +262,35 @@ void handle(String s, Print& out) {
   }
 }
 
+void say(const char* s) {
+  Serial.println(s);
+#ifdef UART_TOO
+  Serial0.println(s);
+#endif
+}
+
+void helloAll() {
+  hello(Serial);
+#ifdef UART_TOO
+  hello(Serial0);
+#endif
+}
+
 void setup() {
   Serial.begin(115200);
+#ifdef UART_TOO
+  Serial0.begin(115200);
+#endif
 #if ARDUINO_USB_MODE && ARDUINO_USB_CDC_ON_BOOT
   Serial.setTxTimeoutMs(0);           // ESP32-S3 USB port: never block when no one is listening
 #endif
   unsigned long w = millis();
   while (!Serial && millis() - w < 2500) delay(10);   // S3 USB port: give the Mac time to reconnect
   delay(300);
-  Serial.println("HALO booting...");
-  Serial.println("  looking for the PCA9685...");
+  say("HALO booting...");
+  say("  looking for the PCA9685...");
   pcaFound = findPCA();
-  Serial.println(pcaFound ? "  PCA9685 found" : "  PCA9685 NOT found");
+  say(pcaFound ? "  PCA9685 found" : "  PCA9685 NOT found");
   pwm.begin();
   pwm.setOscillatorFrequency(27000000);
   pwm.setPWMFreq(50);
@@ -279,11 +304,11 @@ void setup() {
   apPass = prefs.getString("pass", apPass);
   if (!USE_WIFI) {
     WiFi.mode(WIFI_OFF);
-    hello(Serial);
+    helloAll();
     return;
   }
   delay(200);                         // let the power settle before the radio starts
-  Serial.println("  starting Wi-Fi...");
+  say("  starting Wi-Fi...");
   WiFi.mode(strlen(HOME_SSID) ? WIFI_AP_STA : WIFI_AP);
   WiFi.setTxPower(WIFI_POWER_8_5dBm); // lower radio power = smaller current spike (plenty for one room)
   WiFi.softAP(apSsid.c_str(), apPass.length() ? apPass.c_str() : NULL);
@@ -297,7 +322,7 @@ void setup() {
   server.begin();
   server.setNoDelay(true);
   udp.begin(38900);                  // WiZ bulbs answer to this port
-  hello(Serial);
+  helloAll();
 }
 
 void loop() {
@@ -306,6 +331,13 @@ void loop() {
     if (ch == '\n') { handle(line, Serial); line = ""; }
     else if (ch != '\r' && line.length() < 240) line += ch;
   }
+#ifdef UART_TOO
+  while (Serial0.available()) {
+    char ch = Serial0.read();
+    if (ch == '\n') { handle(line0, Serial0); line0 = ""; }
+    else if (ch != '\r' && line0.length() < 240) line0 += ch;
+  }
+#endif
 
   // Wi-Fi: one laptop at a time; a new connection replaces the old one
   if (USE_WIFI && server.hasClient()) {
