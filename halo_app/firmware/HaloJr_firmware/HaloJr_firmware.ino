@@ -141,7 +141,7 @@ bool findPCA() {
 }
 
 void hello(Print& out) {
-  out.print("HALO OK v4 (PCA9685 ");
+  out.print("HALO OK v5 (PCA9685 ");
   if (pcaFound) {
     out.print("found");
     if (sdaUsed != SDA_PIN) out.print(", SDA/SCL wires are swapped but it works");
