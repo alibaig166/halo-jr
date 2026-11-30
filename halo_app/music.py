@@ -189,7 +189,10 @@ class Music:
         for p in playlists[:40]:                                   # songs inside your first 40 playlists too
             nxt, q = "/playlists/%s/tracks" % p["id"], {"limit": 100, "fields": "items(track(name,uri,artists(name))),next"}
             while nxt and len(tracks) < 5000:
-                r = self._api("GET", nxt, query=q)
+                try:
+                    r = self._api("GET", nxt, query=q)
+                except RuntimeError:                               # Spotify blocks some playlists for new apps: skip them
+                    break
                 for it in r.get("items", []):
                     t = (it or {}).get("track") or {}
                     if t.get("uri", "").startswith("spotify:track:"):

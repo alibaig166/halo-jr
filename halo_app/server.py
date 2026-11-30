@@ -195,6 +195,10 @@ def music_do():
         return bad(str(e))
     except OSError as e:
         return bad("No internet for Spotify (%s)" % e)
+    except Exception as e:                       # never a bare "Internal Server Error": say what broke
+        import traceback
+        traceback.print_exc()
+        return bad("Spotify: %s: %s" % (type(e).__name__, e))
     return bad("nothing to do")
 
 
