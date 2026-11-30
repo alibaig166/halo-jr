@@ -65,6 +65,9 @@ unsigned long t0[NCH], dur[NCH];
 bool active[NCH];    // channel has received at least one target
 bool moving[NCH];
 unsigned long lastTick = 0;
+unsigned long lastCheck = 0;
+uint8_t goodPrescale = 0;          // what the PCA9685 should hold; a power dip resets it to 30
+int pcaResets = 0;
 String line;
 
 // ESP32-S3 has two USB sockets: "USB" (built-in) and "COM"/"UART" (USB chip). With "USB CDC On Boot"
@@ -295,6 +298,7 @@ void setup() {
   pwm.begin();
   pwm.setOscillatorFrequency(27000000);
   pwm.setPWMFreq(50);
+  goodPrescale = pcaFound ? pwm.readPrescale() : 0;
   ledcAttach(LIGHT_PIN, 5000, 8);   // ESP32 Arduino core 3.x / 4.x
   ledcWrite(LIGHT_PIN, 0);
   for (int i = 0; i < NCH; i++) { active[i] = false; moving[i] = false; }
@@ -358,6 +362,28 @@ void loop() {
     else if (ch != '\r' && netLine.length() < 240) netLine += ch;
   }
   unsigned long now = millis();
+
+  // The PCA9685 forgets everything (and the servos go limp) if its power dips for a moment, while
+  // the ESP32 keeps running. Check twice a second; if it reset, set it up again and put every servo back.
+  if (pcaFound && now - lastCheck >= 500) {
+    lastCheck = now;
+    uint8_t pre = pwm.readPrescale();
+    if (pre != goodPrescale) {
+      pwm.begin();
+      pwm.setOscillatorFrequency(27000000);
+      pwm.setPWMFreq(50);
+      for (int i = 0; i < NCH; i++) if (active[i]) writeAngle(i, cur[i]);
+      pcaResets++;
+      String msg = "! PCA9685 lost power and reset (" + String(pcaResets) + "x) - servos restored. "
+                   "Check the servo supply: buck big enough, capacitor on V+, GNDs joined.";
+      Serial.println(msg);
+#ifdef UART_TOO
+      Serial0.println(msg);
+#endif
+      if (client && client.connected()) client.println(msg);
+    }
+  }
+
   if (now - lastTick >= 10) {
     lastTick = now;
     for (int i = 0; i < NCH; i++) {
