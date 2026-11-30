@@ -75,13 +75,18 @@ class Brain:
 
     # ---------- settings ----------
     @property
+    def url(self):
+        u = self.cfg.get("url") or "http://127.0.0.1:11434"
+        return u.replace("//localhost", "//127.0.0.1")   # Ollama only listens on 127.0.0.1; "localhost" can mean ::1 on a Mac
+
+    @property
     def cfg(self):
         return self.lamp.s.get("llm", {})
 
     def models(self):
         """Models installed in Ollama, or an error string."""
         try:
-            with urllib.request.urlopen(self.cfg.get("url", "http://localhost:11434") + "/api/tags", timeout=3) as r:
+            with urllib.request.urlopen(self.url + "/api/tags", timeout=3) as r:
                 return [m["name"] for m in json.load(r).get("models", [])]
         except (urllib.error.URLError, OSError, ValueError) as e:
             return "Ollama is not running (%s). Open the Ollama app or run: ollama serve" % getattr(e, "reason", e)
@@ -215,7 +220,7 @@ class Brain:
             body["think"] = False                           # qwen3 & co: answer straight away, no hidden "thinking"
         if tools:
             body["tools"] = TOOLS + (MUSIC_TOOLS if self.music is not None and self.music.logged_in else [])
-        req = urllib.request.Request(self.cfg.get("url", "http://localhost:11434") + "/api/chat",
+        req = urllib.request.Request(self.url + "/api/chat",
                                      data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
         try:
             with urllib.request.urlopen(req, timeout=90) as r:
