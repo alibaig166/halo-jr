@@ -440,7 +440,7 @@ function wakeRe() {
   return new RegExp('(?:^|\\b)(?:hey|hi|ok|okay|a)?[\\s,]*(?:' + alts.join('|') + ')\\.?\\b[,.!?]?\\s*(.*)$', 'i');
 }
 // ----- Whisper (offline): the page records the mic, cuts out each sentence, the laptop turns it into text -----
-const W = { ctx: null, stream: null, node: null, on: false, mode: 'wake', buf: [], pre: null, voicedMs: 0, silentMs: 0, noise: 0.004, busy: 0 };
+const W = { ctx: null, stream: null, node: null, on: false, mode: 'wake', buf: [], pre: null, voicedMs: 0, silentMs: 0, noise: 0.004, busy: 0, next: null };
 const useWhisper = () => (LLM.stt || 'chrome') === 'whisper';
 async function wStart(mode) {
   try {
@@ -472,7 +472,10 @@ function wChunk(e) {
   const total = W.buf.length * ms;
   if (W.silentMs > 800 || total > 12000) {
     const b = W.buf; W.buf = []; const voiced = W.voicedMs; W.voicedMs = 0; W.silentMs = 0;
-    if (voiced > 300) wSend(b, true);
+    if (voiced > 300) {
+      if (W.busy) W.next = b;          // still working on the last one: keep only the newest, never pile up requests
+      else wSend(b, true);
+    }
   }
 }
 async function wSend(chunks, wake) {
@@ -573,9 +576,11 @@ async function spDo(body) {
   try { const r = await api('/api/music', body); if (r.say) $('sp-now').textContent = r.say; setTimeout(spLoad, 800); return r; }
   catch (e) { spErr(e.message); }
 }
+let spBusy = false;
 async function spLoad() {
-  if ($('tab-talk').hidden) return;
-  let st; try { st = await fetch('/api/music?now=1').then(r => r.json()); } catch (e) { return; }
+  if ($('tab-talk').hidden || spBusy) return;
+  spBusy = true;
+  let st; try { st = await fetch('/api/music?now=1').then(r => r.json()); } catch (e) { return; } finally { spBusy = false; }
   const saved = st.saved_songs ? ` · ${st.saved_songs} songs saved for offline` : '';
   $('sp-status').textContent = !st.client_id ? 'Not set up: paste your Spotify Client ID below (see First-time setup).'
     : !st.logged_in ? 'Client ID saved. Press Connect Spotify and log in.' : 'Spotify connected' + saved;

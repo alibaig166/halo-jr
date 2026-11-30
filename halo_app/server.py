@@ -349,6 +349,9 @@ def video():
 
 
 if __name__ == "__main__":
+    import faulthandler, signal
+    if hasattr(signal, "SIGUSR1"):           # if the app ever hangs: kill -USR1 <pid> prints what every part is doing
+        faulthandler.register(signal.SIGUSR1, all_threads=True)
     if lamp.s.get("llm", {}).get("stt") == "whisper":
         ears.preload()                       # load Whisper now so the first sentence isn't slow
     port = lamp.s.get("serial_port")

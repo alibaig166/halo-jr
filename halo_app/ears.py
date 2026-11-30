@@ -34,6 +34,7 @@ class Ears:
         self.loading = False
         self.error = ""
         self.lock = threading.Lock()
+        self.hear_lock = threading.Lock()
 
     @property
     def cfg(self):
@@ -64,7 +65,7 @@ class Ears:
                 return
             self.loading, self.error = True, ""
             try:
-                self.model = WhisperModel(name, device="cpu", compute_type="int8", cpu_threads=os.cpu_count() or 4)
+                self.model = WhisperModel(name, device="cpu", compute_type="int8", cpu_threads=max(2, (os.cpu_count() or 4) // 2))   # leave half the cores for the camera and the web page
                 self.model_name = name
             except Exception as e:                       # usually: no internet on the very first download
                 self.error = "Could not load Whisper %s: %s" % (name, e)
@@ -92,10 +93,11 @@ class Ears:
             return ""
         lang = self.cfg.get("lang", "en-US")[:2]
         wake = self.cfg.get("wake_word", "hey gwm").split(",")[0].strip()
-        segments, _ = self.model.transcribe(
-            audio, language=lang, beam_size=1, vad_filter=False, condition_on_previous_text=False,
-            initial_prompt=wake.upper() if len(wake.replace("hey", "").strip()) <= 5 else wake)   # helps it spell the wake word
-        text = " ".join(s.text.strip() for s in segments).strip()
+        with self.hear_lock:                             # one sentence at a time
+            segments, _ = self.model.transcribe(
+                audio, language=lang, beam_size=1, vad_filter=False, condition_on_previous_text=False,
+                initial_prompt=wake.upper() if len(wake.replace("hey", "").strip()) <= 5 else wake)   # helps it spell the wake word
+            text = " ".join(s.text.strip() for s in segments).strip()
         # Whisper sometimes "hears" these in silence
         if text.lower().strip(" .!") in ("", "you", "thank you", "thanks for watching", "bye"):
             return ""
