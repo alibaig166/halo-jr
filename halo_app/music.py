@@ -115,7 +115,10 @@ class Music:
         try:
             with urllib.request.urlopen(req, timeout=8) as r:
                 raw = r.read()
-                return json.loads(raw) if raw else {}
+            try:
+                return json.loads(raw) if raw.strip() else {}
+            except ValueError:            # Spotify answers some commands (next, pause, volume) with plain text
+                return {}
         except urllib.error.HTTPError as e:
             msg = e.read().decode(errors="ignore")
             if e.code == 404 and "NO_ACTIVE_DEVICE" in msg:
