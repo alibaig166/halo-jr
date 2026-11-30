@@ -102,7 +102,49 @@ class SerialLink:
         self.lock = threading.Lock()
         self.log = []                 # last lines sent / received, shown in the app
         self.running = True
+        self.want = ""                # the port the user picked: we keep coming back to it
+        self.on_restart = None        # called after the ESP32 restarts or we reconnect (re-sends positions)
+        self.last_ask = 0.0
         threading.Thread(target=self._reader, daemon=True).start()
+        threading.Thread(target=self._watchdog, daemon=True).start()
+
+    def _drop(self, s, why):
+        """The link died by itself (cable, power dip, Wi-Fi): forget it, the watchdog reconnects."""
+        with self.lock:
+            if self.ser is not s:
+                return
+            self.ser, self.port = None, ""
+        try:
+            s.close()
+        except Exception:
+            pass
+        self._note("! lost the connection to the ESP32 (%s). Reconnecting by itself..." % why)
+
+    def _restarted(self):
+        cb = self.on_restart
+        if cb:
+            time.sleep(0.3)
+            try:
+                cb()
+            except Exception as e:
+                self._note("resync error: %s" % e)
+
+    def _watchdog(self):
+        while self.running:
+            time.sleep(1.5)
+            port = self.want
+            if not port or self.ser is not None:
+                continue
+            if not port.startswith("wifi://") and serial is not None:
+                if port not in [p.device for p in serial.tools.list_ports.comports()]:
+                    continue                      # not plugged back in yet
+            try:
+                self.connect(port)
+            except Exception:
+                self.want = port                  # keep trying
+                continue
+            self._note("reconnected to " + port)
+            self._restarted()
 
     @staticmethod
     def ports(wifi_host="192.168.4.1"):
@@ -120,6 +162,7 @@ class SerialLink:
 
     def connect(self, port):
         self.disconnect()
+        self.last_ask = time.time() + 5           # the boot message after our own reset is not a "restart"
         if serial is None:
             raise RuntimeError("pyserial is not installed (pip install pyserial)")
         if not port:
@@ -135,6 +178,7 @@ class SerialLink:
                 self.ser, self.port = s, port
             self._note("connected over Wi-Fi to " + host)
             self._hello()
+            self.want = port
             return
         s = serial.Serial()
         s.port, s.baudrate, s.timeout = port, 115200, 0.05
@@ -158,6 +202,7 @@ class SerialLink:
             self.ser, self.port = s, port
         self._note("connected to " + port)
         self._hello()
+        self.want = port
 
     def _hello(self):
         self.send("?")                # the firmware answers "HALO OK ..."
@@ -171,6 +216,7 @@ class SerialLink:
                    "close the Arduino IDE, then press EN on the ESP32 and Connect again.")
 
     def disconnect(self):
+        self.want = ""                            # the user asked: stop reconnecting
         with self.lock:
             if self.ser is not None:
                 try:
@@ -185,18 +231,18 @@ class SerialLink:
 
     def send(self, line):
         self._note("> " + line)
+        if line == "?":
+            self.last_ask = max(self.last_ask, time.time())
         with self.lock:
-            if self.ser is None:
+            s = self.ser
+            if s is None:
                 return
             try:
-                self.ser.write((line + "\n").encode())
+                s.write((line + "\n").encode())
+                return
             except Exception as e:
-                self._note("serial error: %s" % e)
-                try:
-                    self.ser.close()
-                except Exception:
-                    pass
-                self.ser, self.port = None, ""
+                err = e
+        self._drop(s, err)
 
     def _note(self, text):
         self.log.append(time.strftime("%H:%M:%S ") + text)
@@ -212,12 +258,7 @@ class SerialLink:
             try:
                 data = s.read(256)
             except Exception as e:
-                if isinstance(s, TcpLink):         # Wi-Fi dropped: show it as disconnected
-                    self._note("! lost the Wi-Fi connection to the ESP32 (%s)" % e)
-                    with self.lock:
-                        if self.ser is s:
-                            self.ser, self.port = None, ""
-                    s.close()
+                self._drop(s, e)                  # cable out / power dip / Wi-Fi gone
                 time.sleep(0.1)
                 continue
             if not data:
@@ -228,6 +269,12 @@ class SerialLink:
                 text = raw.decode(errors="replace").strip()
                 if text and text != "OK":
                     self._note("< " + text)
+                if "Brownout" in text or text.startswith("rst:"):
+                    self._note("! The ESP32 restarted: its power dipped. Usually servos pulling too much "
+                               "current. Give the servos their own supply (buck) and join the GNDs.")
+                elif "HALO OK" in text and time.time() - self.last_ask > 3:
+                    self._note("! The ESP32 restarted by itself. Sending all positions again.")
+                    threading.Thread(target=self._restarted, daemon=True).start()
 
 
 class Lamp:
@@ -236,6 +283,8 @@ class Lamp:
 
     def __init__(self, link):
         self.link = link
+        if hasattr(link, "on_restart"):
+            link.on_restart = self.resync           # ESP32 restarted / reconnected: put every servo back
         self.s = load_settings()
         self.lock = threading.Lock()
         lv = self.s["levels"][min(self.s["start_level"], len(self.s["levels"])) - 1]
