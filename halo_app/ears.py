@@ -8,6 +8,7 @@ import threading
 
 import numpy as np
 
+import os
 import sys
 import types
 
@@ -63,7 +64,7 @@ class Ears:
                 return
             self.loading, self.error = True, ""
             try:
-                self.model = WhisperModel(name, device="cpu", compute_type="int8")
+                self.model = WhisperModel(name, device="cpu", compute_type="int8", cpu_threads=os.cpu_count() or 4)
                 self.model_name = name
             except Exception as e:                       # usually: no internet on the very first download
                 self.error = "Could not load Whisper %s: %s" % (name, e)
