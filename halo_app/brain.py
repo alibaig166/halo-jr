@@ -66,6 +66,7 @@ WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven"
 
 class Brain:
     def __init__(self, lamp, music=None):
+        self.think_ok = True
         self.lamp = lamp
         self.music = music
         self.history = []
@@ -156,6 +157,10 @@ class Brain:
         if m:
             opening = m.group(1) == "open"
             return ("Opening the sunroof." if opening else "Closing the sunroof."), [self.run_tool("iris", {"open": opening})]
+        m = re.search(r"\b(%s|warm|cool)\b" % "|".join(sorted(COLORS, key=len, reverse=True)), t)
+        if m and not re.match(r"\s*(play|put on)\b", t) and re.search(r"\b(colou?r|make it|turn it|change|set|go|light)\b", t):
+            r = self.run_tool("set_color", {"color": m.group(1)})
+            return ("Going %s." % m.group(1) if r.startswith("colour") else "I can't do that colour."), [r]
         if re.search(r"\b(lights?|lamp)\s+(off)\b|\bturn (the )?lights? off\b|\bturn off (the )?lights?\b", t):
             return "Lights off.", [self.run_tool("light", {"on": False})]
         if re.search(r"\b(lights?|lamp)\s+on\b|\bturn (the )?lights? on\b|\bturn on (the )?lights?\b", t):
@@ -205,7 +210,9 @@ class Brain:
     # ---------- talking ----------
     def _ollama(self, messages, tools=True):
         body = {"model": self.cfg.get("model", "qwen2.5:3b"), "messages": messages, "stream": False,
-                "options": {"temperature": 0.7, "num_predict": 160}}
+                "options": {"temperature": 0.7, "num_predict": 400}}
+        if self.think_ok:
+            body["think"] = False                           # qwen3 & co: answer straight away, no hidden "thinking"
         if tools:
             body["tools"] = TOOLS + (MUSIC_TOOLS if self.music is not None and self.music.logged_in else [])
         req = urllib.request.Request(self.cfg.get("url", "http://localhost:11434") + "/api/chat",
@@ -215,6 +222,9 @@ class Brain:
                 return json.load(r)["message"]
         except urllib.error.HTTPError as e:
             msg = e.read().decode(errors="ignore")
+            if self.think_ok and "think" in msg:               # model can't switch thinking: drop the flag
+                self.think_ok = False
+                return self._ollama(messages, tools)
             if tools and "does not support tools" in msg:      # older models: talk only, no body control
                 return self._ollama(messages, tools=False)
             if "not found" in msg:
@@ -242,8 +252,9 @@ class Brain:
                 for _ in range(3):                                 # model -> tools -> model, at most 3 rounds
                     m = self._ollama(msgs)
                     calls = m.get("tool_calls") or []
-                    if m.get("content"):
-                        reply = m["content"].strip()
+                    content = re.sub(r"(?s)<think>.*?(</think>|$)", "", m.get("content") or "").strip()
+                    if content:
+                        reply = content
                     if not calls:
                         break
                     msgs.append(m)
