@@ -93,12 +93,13 @@ const DEFAULTS = {
   head: { center: 90, fore_at_level1: -10, gimbal: true },
   limits: { yaw: [-90, 90], lean: [-50, 100], fore: [-10, 170], elbow: [15, 135], trim: [-60, 60] },
   pulse: { min: 500, max: 2400 }, min_move_ms: 1500,
-  levels: [[-50, -10], [-35, 5], [-20, 20], [-5, 35], [10, 50], [25, 65], [40, 80]],
+  levels: [[-50, -10], [-35, 5], [-20, 20]],
   small: { channels: { iris: 8, cam_pan: 10, cam_tilt: 12 }, iris_open: 60, iris_closed: 120 },
   speeds: { base: 10, upper: 10, pushrod: 10, head: 10, iris: 60, camera: 60 }
 };
 let S = JSON.parse(JSON.stringify(DEFAULTS));
 try { const m = JSON.parse(localStorage.getItem('halo-settings-v2') || 'null'); if (m) for (const k in m) S[k] = (typeof m[k] === 'object' && !Array.isArray(m[k])) ? { ...S[k], ...m[k] } : m[k]; } catch (e) {}
+S.levels = S.levels.slice(0, 3);   // only levels 1-3
 
 // ---------- maths (same as lamp.py) ----------
 const inv = (j, a) => S.invert[j] ? 180 - a : a;
@@ -229,7 +230,7 @@ function keys(name) {
     nod: [...rep([[{ trim: t.trim + 15 }, 350], [{ trim: t.trim - 10 }, 350]], 3), [{ trim: t.trim }, 400]],
     shake: [...rep([[{ yaw: t.yaw - 18 }, 350], [{ yaw: t.yaw + 18 }, 450]], 3), [{ yaw: t.yaw }, 400]],
     look: [[{ trim: t.trim + 10, yaw: -50 }, 2000], [{ yaw: 50 }, 3500], [{ yaw: t.yaw, trim: t.trim }, 2000]],
-    stretch: [[{ lean: lv[3][0], fore: lv[3][1], trim: 25 }, 2500], [{ trim: -10 }, 1200], [{ trim: 0 }, 900]]
+    stretch: [[{ lean: lv[2][0], fore: lv[2][1], trim: 25 }, 2500], [{ trim: -10 }, 1200], [{ trim: 0 }, 900]]
   }[name];
 }
 async function runMove(name) {

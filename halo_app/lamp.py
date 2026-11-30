@@ -38,6 +38,8 @@ def load_settings():
         if mine.get("gestures_v") != s.get("gestures_v"):   # gesture meanings changed in an update
             mine.pop("gestures", None)
             mine["gestures_v"] = s.get("gestures_v")
+        if isinstance(mine.get("levels"), list):            # only levels 1-3 are used now (keeps your tuned values)
+            mine["levels"] = mine["levels"][:s.get("max_levels", 3)]
         sp = mine.get("speeds")
         if isinstance(sp, dict) and sp.get("iris") == 60:   # old default iris speed -> new fast default
             sp["iris"] = s["speeds"]["iris"]
@@ -236,7 +238,7 @@ class Lamp:
         self.link = link
         self.s = load_settings()
         self.lock = threading.Lock()
-        lv = self.s["levels"][self.s["start_level"] - 1]
+        lv = self.s["levels"][min(self.s["start_level"], len(self.s["levels"])) - 1]
         self.target = {"yaw": 0.0, "lean": lv[0], "fore": lv[1], "trim": 0.0}
         start = self.servos_for(self.target)
         self.from_sv, self.to_sv = dict(start), dict(start)
@@ -546,7 +548,7 @@ class Lamp:
         if name == "look":
             return [({"trim": t["trim"] + 10, "yaw": -50}, 2000), ({"yaw": 50}, 3500), ({"yaw": t["yaw"], "trim": t["trim"]}, 2000)]
         if name == "stretch":
-            return [({"lean": lv[3][0], "fore": lv[3][1], "trim": 25}, 2500), ({"trim": -10}, 1200), ({"trim": 0}, 900)]
+            return [({"lean": lv[-1][0], "fore": lv[-1][1], "trim": 25}, 2500), ({"trim": -10}, 1200), ({"trim": 0}, 900)]
         return []
 
     def run_move(self, name):

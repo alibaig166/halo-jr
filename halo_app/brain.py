@@ -15,7 +15,7 @@ SYSTEM = (
     "Your owner talks to you by voice and your answer is read out loud, so reply in one or two short "
     "spoken sentences, no lists, no emojis, no markdown. "
     "You have a body: use the tools to move when it fits (nod when you agree, shake for no, "
-    "look around when curious, change your light when asked). Levels go from 1 (low, folded) to 7 (tall). "
+    "look around when curious, change your light when asked). Levels go from 1 (low, folded) to 3 (tallest). "
     "You can also play music on Spotify with the music tools. "
     "Your iris (the shutter in front of your light) is also called the sunroof. "
     "Never invent tools. If you cannot do something, say so briefly."
@@ -38,8 +38,8 @@ MUSIC_TOOLS = [
 
 TOOLS = [
     {"type": "function", "function": {
-        "name": "set_level", "description": "Move the lamp arm to a height level from 1 (lowest) to 7 (highest).",
-        "parameters": {"type": "object", "properties": {"level": {"type": "integer", "description": "1 to 7"}}, "required": ["level"]}}},
+        "name": "set_level", "description": "Move the lamp arm to a height level from 1 (lowest) to 3 (highest).",
+        "parameters": {"type": "object", "properties": {"level": {"type": "integer", "description": "1 to 3"}}, "required": ["level"]}}},
     {"type": "function", "function": {
         "name": "do_move", "description": "Play a body animation.",
         "parameters": {"type": "object", "properties": {"name": {"type": "string",
@@ -148,6 +148,9 @@ class Brain:
         if m:
             g = m.group(1)
             n = int(g) if g.isdigit() else WORDS[g]
+            top = len(self.lamp.s["levels"])
+            if n > top:
+                return "I only go up to level %d, so level %d it is." % (top, top), [self.run_tool("set_level", {"level": top})]
             return "Level %d." % n, [self.run_tool("set_level", {"level": n})]
         m = re.search(r"\b(open|close|shut)\b.*\b(sun ?roof|iris|eye)\b", t)
         if m:
