@@ -497,7 +497,7 @@ function onHeard(t, wake) {
   const m = t.match(wakeRe());
   if (m) {
     if (m[1] && m[1].trim().length > 1) ask(m[1]);
-    else { duck(true); waitingCmd = true; $('heard').textContent = 'Yes? I\'m listening…'; api('/api/move', { name: 'nod' }).catch(() => {}); setTimeout(() => { if (waitingCmd) { waitingCmd = false; $('heard').innerHTML = '&nbsp;'; } }, 8000); }
+    else { duck(true); waitingCmd = true; $('heard').textContent = 'Yes? I\'m listening…'; setTimeout(() => { if (waitingCmd) { waitingCmd = false; $('heard').innerHTML = '&nbsp;'; } }, 8000); }
   } else $('heard').textContent = 'Heard: “' + t.trim() + '” (say “' + ($('wake-word').value || 'hey gwm') + '” first)';
 }
 function stopRec() { if (rec) try { rec.abort(); } catch (e) {} wStop(false); }
