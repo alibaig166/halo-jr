@@ -43,7 +43,7 @@ name and password, so a bulb set up at home joins it anywhere. Then Find bulb ->
 | PCA9685 | Connect to |
 |---|---|
 | VCC / GND | ESP32 3V3 / GND |
-| SDA / SCL | ESP32 GPIO 32 / GPIO 33 |
+| SDA / SCL | ESP32 GPIO 25 / GPIO 26 |
 | V+ | 6.5 V buck + (thick wire), buck − to GND |
 | ch0 | base turn |
 | ch2 | upper arm |
