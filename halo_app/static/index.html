@@ -358,6 +358,7 @@ const api = (path, body) => fetch(path, body === undefined ? {} : { method: 'POS
 let S = null, ST = null, dragging = null;
 
 // ---------- dance to music: the mic hears the music, every bass kick = a new bulb colour ----------
+let danceOn = false, dancePending = 0;
 const BEAT = { on: false, ctx: null, stream: null, an: null, data: null, avg: 0, last: 0, timer: 0, busy: false };
 async function startBeat() {
   if (BEAT.on) return;
@@ -803,8 +804,10 @@ async function poll() {
     ST = await api('/api/state');
     const L = ST.lamp, P = L.pose, V = ST.vision;
     $('conn').classList.toggle('on', ST.connected);
-    if (L.dance && !BEAT.on) startBeat(); else if (!L.dance && BEAT.on) stopBeat();
-    setDanceUI(L.dance);
+    if (Date.now() - dancePending > 2500) {          // right after a click, trust the click, not an old reply
+      if (L.dance && !BEAT.on) startBeat(); else if (!L.dance && BEAT.on) stopBeat();
+      danceOn = L.dance; setDanceUI(L.dance);
+    }
     $('conn-text').textContent = ST.connected ? 'ESP32 on ' + ST.port : 'Not connected (simulator)';
     $('connect').textContent = ST.connected ? 'Disconnect' : 'Connect';
     $('status').textContent = L.moving ? 'moving · ' + L.status : L.status;
@@ -836,11 +839,11 @@ async function poll() {
 (async () => {
   S = await api('/api/settings');
   $('dance-btn').onclick = async () => {
-    const on = !(ST && ST.lamp.dance);
-    if (on) await startBeat(); else stopBeat();          // start the mic inside the click (browsers want that)
-    if (on && !BEAT.on) return;
-    setDanceUI(on);
-    api('/api/dance', { on }).catch(e => $('wiz-msg').textContent = e.message);
+    const on = !danceOn;
+    danceOn = on; dancePending = Date.now(); setDanceUI(on);       // the button changes straight away
+    if (on) await startBeat(); else stopBeat();                     // start the mic inside the click (browsers want that)
+    if (on && !BEAT.on) { danceOn = false; setDanceUI(false); return; }
+    api('/api/dance', { on }).catch(e => $('wiz-msg').textContent = e.message).finally(() => dancePending = Date.now());
   };
   buildControls(); fillSettings(); await loadPorts(); poll();
 })();
