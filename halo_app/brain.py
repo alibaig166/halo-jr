@@ -158,6 +158,12 @@ class Brain:
             if n > top:
                 return "I only go up to level %d, so level %d it is." % (top, top), [self.run_tool("set_level", {"level": top})]
             return "Level %d." % n, [self.run_tool("set_level", {"level": n})]
+        if re.search(r"\b(stop|end|no more|turn off|switch off)\b.*\b(danc\w*|disco|beat)", t) or re.search(r"\bdance mode off\b", t):
+            self.lamp.dance(False)
+            return "Okay, no more dancing.", ["dance off"]
+        if not re.match(r"\s*(play|put on)\b", t) and re.search(r"\b(dance|disco|dance mode|music mode|light show)\b", t) or re.search(r"\bmove (the light|colou?rs?) (to|with) the (music|beat)", t):
+            self.lamp.dance(True)
+            return "Let's dance! Play some music.", ["dance on"]
         m = re.search(r"\b(open|close|shut)\b.*\b(sun ?roof|iris|eye)\b", t)
         if m:
             opening = m.group(1) == "open"

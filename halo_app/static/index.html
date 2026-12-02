@@ -155,6 +155,11 @@ table.lv input { width: 64px; }
             <span class="note" style="margin-right:4px">My 7 colours (three fingers up goes to the next one):</span>
             <span id="wiz-palette" style="display:flex;gap:6px"></span>
           </div>
+          <div class="row" style="align-items:center;flex-wrap:wrap;margin-top:6px">
+            <button id="dance-btn">🎵 Dance to music: off</button>
+            <span id="dance-meter" style="display:inline-block;width:90px;height:10px;border-radius:5px;background:#333;overflow:hidden"><span id="dance-bar" style="display:block;height:100%;width:0;background:var(--accent,#e8914a)"></span></span>
+            <span class="note" id="dance-msg">Play music out loud; the bulb changes colour on every beat (the laptop's mic listens). Or say "Hey GWM, dance mode".</span>
+          </div>
           <p class="err" id="wiz-msg"></p>
           <details class="note"><summary>Bulb on the ESP32's Wi-Fi (works at uni, no router)</summary>
             <p style="margin:6px 0">The ESP32 makes its own Wi-Fi. If you give it <b>the same name and password as your home Wi-Fi</b>, a bulb you set up at home joins it by itself anywhere. The laptop stays on any Wi-Fi (for internet), the ESP32 is on the USB cable, and the app reaches the bulb through the ESP32.</p>
@@ -351,6 +356,57 @@ const $ = id => document.getElementById(id);
 const api = (path, body) => fetch(path, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
   .then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || r.statusText); return j; });
 let S = null, ST = null, dragging = null;
+
+// ---------- dance to music: the mic hears the music, every bass kick = a new bulb colour ----------
+const BEAT = { on: false, ctx: null, stream: null, an: null, data: null, avg: 0, last: 0, timer: 0, busy: false };
+async function startBeat() {
+  if (BEAT.on) return;
+  BEAT.on = true;
+  try {
+    // no echo cancelling / noise removal: those are made to delete music
+    BEAT.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+  } catch (e) {
+    BEAT.on = false;
+    $('dance-msg').textContent = 'Allow the microphone for this page (icon in the address bar) so Halo can hear the music.';
+    api('/api/dance', { on: false }).catch(() => {});
+    return;
+  }
+  BEAT.ctx = new AudioContext();
+  if (BEAT.ctx.state === 'suspended') BEAT.ctx.resume().catch(() => {});
+  const src = BEAT.ctx.createMediaStreamSource(BEAT.stream);
+  BEAT.an = BEAT.ctx.createAnalyser(); BEAT.an.fftSize = 1024; BEAT.an.smoothingTimeConstant = 0.1;
+  src.connect(BEAT.an);
+  BEAT.data = new Uint8Array(BEAT.an.frequencyBinCount);
+  BEAT.avg = 0; BEAT.last = performance.now();
+  BEAT.timer = setInterval(beatTick, 25);
+}
+function stopBeat() {
+  BEAT.on = false; clearInterval(BEAT.timer);
+  if (BEAT.stream) BEAT.stream.getTracks().forEach(t => t.stop());
+  if (BEAT.ctx) BEAT.ctx.close().catch(() => {});
+  BEAT.stream = BEAT.ctx = BEAT.an = null;
+  $('dance-bar').style.width = '0';
+}
+function beatTick() {
+  if (!BEAT.an) return;
+  BEAT.an.getByteFrequencyData(BEAT.data);
+  const hz = BEAT.ctx.sampleRate / BEAT.an.fftSize, top = Math.max(2, Math.round(150 / hz));
+  let e = 0; for (let i = 1; i <= top; i++) e += BEAT.data[i]; e /= top;            // bass loudness 0..255
+  BEAT.avg = BEAT.avg ? BEAT.avg * 0.96 + e * 0.04 : e;                              // the song's normal bass level
+  $('dance-bar').style.width = Math.min(100, e / 2.55) + '%';
+  const now = performance.now(), gap = now - BEAT.last;
+  const kick = e > 50 && e > BEAT.avg * 1.2 && gap > 260;                           // a bass hit louder than usual
+  const keepGoing = e > 35 && gap > 1500;                                           // music but no clear beat: still change
+  if ((kick || keepGoing) && !BEAT.busy) {
+    BEAT.last = now; BEAT.busy = true;
+    $('dance-bar').style.background = `hsl(${Math.random() * 360},90%,55%)`;
+    api('/api/dance', { hit: true, level: Math.min(1, e / 200) }).catch(() => {}).finally(() => BEAT.busy = false);
+  }
+}
+function setDanceUI(on) {
+  $('dance-btn').textContent = '🎵 Dance to music: ' + (on ? 'on' : 'off');
+  $('dance-btn').classList.toggle('primary', on);
+}
 const JOINTS = ['base', 'upper', 'pushrod', 'head'];
 const NAMES = { base: 'Base turn', upper: 'Upper arm', pushrod: 'Push rod', head: 'Head' };
 
@@ -744,6 +800,8 @@ async function poll() {
     ST = await api('/api/state');
     const L = ST.lamp, P = L.pose, V = ST.vision;
     $('conn').classList.toggle('on', ST.connected);
+    if (L.dance && !BEAT.on) startBeat(); else if (!L.dance && BEAT.on) stopBeat();
+    setDanceUI(L.dance);
     $('conn-text').textContent = ST.connected ? 'ESP32 on ' + ST.port : 'Not connected (simulator)';
     $('connect').textContent = ST.connected ? 'Disconnect' : 'Connect';
     $('status').textContent = L.moving ? 'moving · ' + L.status : L.status;
@@ -774,6 +832,13 @@ async function poll() {
 
 (async () => {
   S = await api('/api/settings');
+  $('dance-btn').onclick = async () => {
+    const on = !(ST && ST.lamp.dance);
+    if (on) await startBeat(); else stopBeat();          // start the mic inside the click (browsers want that)
+    if (on && !BEAT.on) return;
+    setDanceUI(on);
+    api('/api/dance', { on }).catch(e => $('wiz-msg').textContent = e.message);
+  };
   buildControls(); fillSettings(); await loadPorts(); poll();
 })();
 </script>

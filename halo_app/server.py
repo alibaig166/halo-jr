@@ -300,6 +300,16 @@ def wiz():
     return ok()
 
 
+@app.post("/api/dance")
+def dance():
+    """{on: true/false} switches dance mode; {hit: true, level: 0..1} is one beat heard by the page."""
+    body = request.get_json(force=True)
+    if body.get("hit"):
+        lamp.beat(float(body.get("level", 1.0)))
+        return ok()
+    return ok(dance=lamp.dance(body.get("on")))
+
+
 @app.post("/api/light")
 def light():
     body = request.get_json(force=True)

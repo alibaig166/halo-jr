@@ -540,11 +540,55 @@ class Lamp:
         self.light(on=True)
         save_settings(self.s)                 # remember the colour for next time
 
+    # ---------- dance: colours jump on every beat of the music ----------
+    # The web page listens to the room with the microphone, finds the bass kicks and calls beat().
+    def dance(self, on=None):
+        on = (not getattr(self, "dance_on", False)) if on is None else bool(on)
+        if on == getattr(self, "dance_on", False):
+            return on
+        w = self.s.setdefault("wiz", {})
+        if on:
+            self._party_on = False
+            self._dance_old = (w.get("mode", "temp"), w.get("temp", 2700), w.get("color", "#ffb060"))
+            self._dance_hue, self._dance_last = 0.0, 0.0
+            self.dance_on = True
+            self.light(on=True)
+        else:
+            self.dance_on = False
+            if getattr(self, "_dance_old", None):
+                w["mode"], w["temp"], w["color"] = self._dance_old   # back to the colour from before
+            self.wiz.last_colour = None
+            if self.light_on:
+                self.light()
+        return on
+
+    def beat(self, level=1.0):
+        """One beat: jump to a new colour, brighter for a harder hit."""
+        if not getattr(self, "dance_on", False) or not self.light_on:
+            return
+        now = time.time()
+        if now - self._dance_last < 0.12:                        # the bulb can't take more than ~8 a second
+            return
+        self._dance_last = now
+        import colorsys
+        self._dance_hue = (self._dance_hue + 0.38) % 1          # big jump round the colour wheel each beat
+        r, g, b = colorsys.hsv_to_rgb(self._dance_hue, 1, 1)
+        dim = int(45 + 55 * max(0.0, min(1.0, level)))           # 45..100 %
+        w = self.s.get("wiz", {})
+        self.wiz.ip = w.get("ip", "")
+        self.wiz.relay = self._wiz_relay() if self.wiz_via_esp() else None
+        if self.wiz.ip:
+            self.wiz.last_colour = None
+            self.wiz._bg({"method": "setPilot", "params": {"state": True, "r": int(r * 255), "g": int(g * 255),
+                                                            "b": int(b * 255), "dimming": dim}})
+
     def party(self, on=None):
         """Colours slowly cycle through the rainbow until it's switched off (or another light gesture)."""
         running = getattr(self, "_party_on", False)
         on = (not running) if on is None else on
         self._party_on = on
+        if on and getattr(self, "dance_on", False):
+            self.dance(False)
         if not on or running:
             return
         def run():
@@ -649,4 +693,5 @@ class Lamp:
                 "target": {k: round(v, 1) for k, v in self.target.items()},
                 "small": {k: round(v, 1) for k, v in self.small.items()},
                 "moving": self.moving(), "status": self.status,
-                "light": {"on": self.light_on, "brightness": self.brightness}}
+                "light": {"on": self.light_on, "brightness": self.brightness},
+                "dance": getattr(self, "dance_on", False)}
