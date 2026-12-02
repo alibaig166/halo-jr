@@ -563,24 +563,44 @@ class Lamp:
         return on
 
     def beat(self, level=1.0):
-        """One beat: jump to a new colour, brighter for a harder hit."""
-        if not getattr(self, "dance_on", False) or not self.light_on:
-            return
+        """One beat: jump to a new colour, brighter for a harder hit. Returns what happened (shown in the app)."""
+        if not getattr(self, "dance_on", False):
+            return "dance mode is off"
+        if not self.light_on:
+            return "the light is off (show your palm or press Light on)"
         now = time.time()
-        if now - self._dance_last < 0.12:                        # the bulb can't take more than ~8 a second
-            return
+        if now - self._dance_last < 0.25:                        # WiZ bulbs choke on more than ~4 changes a second
+            return "ok"
         self._dance_last = now
         import colorsys
         self._dance_hue = (self._dance_hue + 0.38) % 1          # big jump round the colour wheel each beat
         r, g, b = colorsys.hsv_to_rgb(self._dance_hue, 1, 1)
         dim = int(45 + 55 * max(0.0, min(1.0, level)))           # 45..100 %
         w = self.s.get("wiz", {})
-        self.wiz.ip = w.get("ip", "")
-        self.wiz.relay = self._wiz_relay() if self.wiz_via_esp() else None
-        if self.wiz.ip:
-            self.wiz.last_colour = None
-            self.wiz._bg({"method": "setPilot", "params": {"state": True, "r": int(r * 255), "g": int(g * 255),
-                                                            "b": int(b * 255), "dimming": dim}})
+        ip = w.get("ip", "")
+        if not ip:
+            return "no bulb IP set (Control > Philips WiZ bulb)"
+        msg = {"method": "setPilot", "params": {"state": True, "r": int(r * 255), "g": int(g * 255),
+                                                 "b": int(b * 255), "dimming": dim}}
+        self.wiz.ip = ip
+        self.wiz.last_colour = None
+        if self.wiz_via_esp():
+            self.link.send("W %s %s" % (ip, json.dumps(msg, separators=(",", ":"))))
+            how = "through the ESP32"
+        else:
+            threading.Thread(target=self._beat_send, args=(ip, msg), daemon=True).start()
+            how = "over Wi-Fi"
+        return "beat -> colour sent to %s %s%s" % (ip, how, (" (last error: %s)" % self.wiz.error) if self.wiz.error else "")
+
+    def _beat_send(self, ip, msg):
+        import socket
+        try:
+            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            s.sendto(json.dumps(msg).encode(), (ip, 38899))   # one packet: a lost beat doesn't matter
+            s.close()
+            self.wiz.error = ""
+        except OSError as e:
+            self.wiz.error = str(e)
 
     def party(self, on=None):
         """Colours slowly cycle through the rainbow until it's switched off (or another light gesture)."""

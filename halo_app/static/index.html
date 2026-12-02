@@ -400,7 +400,10 @@ function beatTick() {
   if ((kick || keepGoing) && !BEAT.busy) {
     BEAT.last = now; BEAT.busy = true;
     $('dance-bar').style.background = `hsl(${Math.random() * 360},90%,55%)`;
-    api('/api/dance', { hit: true, level: Math.min(1, e / 200) }).catch(() => {}).finally(() => BEAT.busy = false);
+    api('/api/dance', { hit: true, level: Math.min(1, e / 200) })
+      .then(r => { if (r.status && r.status !== 'ok') $('dance-msg').textContent = r.status; })
+      .catch(err => $('dance-msg').textContent = 'Server: ' + err.message)
+      .finally(() => BEAT.busy = false);
   }
 }
 function setDanceUI(on) {

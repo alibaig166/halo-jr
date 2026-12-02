@@ -305,8 +305,7 @@ def dance():
     """{on: true/false} switches dance mode; {hit: true, level: 0..1} is one beat heard by the page."""
     body = request.get_json(force=True)
     if body.get("hit"):
-        lamp.beat(float(body.get("level", 1.0)))
-        return ok()
+        return ok(status=lamp.beat(float(body.get("level", 1.0))))
     return ok(dance=lamp.dance(body.get("on")))
 
 
