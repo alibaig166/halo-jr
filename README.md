@@ -6,11 +6,13 @@ Halo Jr. was built for people who can't easily get up, reach a switch or use a p
 people with paralysis or limited mobility. Everything works hands-free: say "Hey GWM" or show a
 hand sign to the camera.
 
-It runs a full AI model locally on the laptop (no cloud), so it can act as a personal assistant.
+It also runs a full AI model locally on the laptop (no cloud), so it isn't just a lamp: it's a personal desk
+assistant you can talk to.
 
 Programming for AI project, FAST NUCES Islamabad.
 
 ## What it does
+- **Personal desk assistant:** a local AI model (Ollama) you talk to by voice; it answers out loud, controls the lamp, the light and your music, and is being extended to read and reply to emails and to flash a colour when an important notification arrives
 - **Voice control:** wake word "Hey GWM", offline speech recognition (Whisper) and a local LLM (Ollama) that can move the lamp, change the light and talk back
 - **Hand gestures:** palm = on, fist = off, point up/down = brighter/dimmer, three fingers = next colour, two fingers spread/pressed = iris open/closed, "I love you" = party mode, thumbs up/down = nod/shake
 - **Face following:** a camera on a two-servo gimbal keeps your face in the middle
@@ -31,7 +33,7 @@ The laptop does the thinking; the ESP32 only moves the servos.
 
 ## Build your own
 - **Parts list, printing and wiring:** [BUILD.md](BUILD.md)
-- **3D print files (STL):** [stl/](stl/)
+- **3D print files (STL):** [stl/](stl/): all 18 parts with quantities, infill and where each one goes
 - **Software (web app + ESP32 firmware):** [halo_app/](halo_app/README.md)
 
 Quick start:
