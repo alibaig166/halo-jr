@@ -53,13 +53,13 @@ name and password, so a bulb set up at home joins it anywhere. Then Find bulb ->
 | ch10 | camera left/right (MG90S) |
 | ch12 | camera up/down (MG90S) |
 
-Optional light: logic-level MOSFET gate on ESP32 **GPIO 25** (brightness from the page).
+Optional light: logic-level MOSFET gate on ESP32 **GPIO 27** (brightness from the page).
 
 ## Camera
 Camera tab → pick the camera number (Mac: 0 built-in, 1 USB webcam) → Start camera.
 The first time, macOS asks to allow camera access for Terminal (System Settings → Privacy & Security → Camera).
 
-- **Follow my face**: the two camera servos (ch5 left/right, ch6 up/down) keep your face in the middle.
+- **Follow my face**: the two camera servos (ch10 left/right, ch12 up/down) keep your face in the middle.
 - **Hand gestures** (hold still ~0.5 s): palm = light on, fist = light off, point up = brighter,
   point down = dimmer, peace sign = next of your 7 colours (picked in the Control tab), "I love you" sign =
   party colours on/off, thumbs up = nod, thumbs down = shake.
