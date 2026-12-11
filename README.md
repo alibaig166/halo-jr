@@ -49,7 +49,8 @@ Then open http://localhost:5050
 - **[khubaibahmed-19/pai-project](https://github.com/khubaibahmed-19/pai-project)**: where it started: the hand-gesture and face-tracking experiments with MediaPipe
 
 ## Team
-Khubaib and Abdullah (software), Laiba (design, iris and camera gimbal), Ali and Aasiya (hardware).
+Ali(team lead) and Aasiya (hardware,electrical), Khubaib and Abdullah (software), Laiba (design and iris).
 
 ## License
 MIT: free to use, change and build. See [LICENSE](LICENSE).
+
